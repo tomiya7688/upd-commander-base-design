@@ -1,6 +1,6 @@
 # upd-commander-base-design のハーネス・ループ・グラフ整備
 
-AIエージェント（Claude/Codex）が安全に作業を繰り返し、結果を機械的に確かめるための最小構成を記録する。共通方針は作業環境の `E:/projects/small_projects/agent-engineering/README.md` にある。
+AIエージェント（Claude/Codex）が安全に作業を繰り返し、結果を機械的に確かめるための最小構成を記録する。共通方針は、作業環境から参照できる agent-engineering の README にある。
 
 ## 1. ハーネス（環境・制約・検証）
 
@@ -11,7 +11,7 @@ AIエージェント（Claude/Codex）が安全に作業を繰り返し、結果
 | 文書整形確認           | `npm run format:check`（リポジトリルート）                                                                                                                                                                                                  |
 | C#整形確認             | `dotnet csharpier check support_tools/cs`（リポジトリルート）                                                                                                                                                                               |
 | 危険操作の制限         | グローバルフックと権限設定に従い、迂回しない。秘密・個人情報をリポジトリ、ログ、外部送信へ含めない。                                                                                                                                        |
-| 重い作業               | 学習・重い推論・ベンチマークは共通キュー `E:/projects/small_projects/shared-queue` 経由とする。                                                                                                                                             |
+| 重い作業               | 学習・重い推論・ベンチマークは、作業環境で設定された共通キューを経由する。                                                                                                                                                                  |
 
 CIに定義された各言語の依存ツールがない環境では全体検証をローカルで再現できない。成功したローカルの部分検証と、GitHub Actionsの全体検証を別々に記録する。
 
