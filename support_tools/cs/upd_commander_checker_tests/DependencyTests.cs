@@ -135,6 +135,29 @@ public sealed class DependencyTests
     }
 
     [Fact]
+    public void UiMustNotDependOnData()
+    {
+        using var project = new TempProject();
+        project.Write(
+            "applications/main/data/storage.cs",
+            "namespace Applications.Main.Data; public static class Storage { public static void Save() {} }\n"
+        );
+        project.Write(
+            "applications/main/ui/screen.cs",
+            "namespace Applications.Main.Ui; public sealed class Screen { public void Run() { Applications.Main.Data.Storage.Save(); } }\n"
+        );
+
+        var findings = project.Scan();
+        Assert.Contains(
+            findings,
+            item =>
+                item.Code == "UPD101"
+                && item.Severity == "error"
+                && item.Path == "applications/main/ui/screen.cs"
+        );
+    }
+
+    [Fact]
     public void UnusedUsingDoesNotCreateDependency()
     {
         using var project = new TempProject();
