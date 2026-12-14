@@ -236,4 +236,3 @@ public sealed class DependencyTests
         Assert.Equal("processing", dependency.Role);
     }
 }
-
