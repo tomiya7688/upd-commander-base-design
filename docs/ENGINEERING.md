@@ -4,14 +4,14 @@ AIエージェント（Claude/Codex）が安全に作業を繰り返し、結果
 
 ## 1. ハーネス（環境・制約・検証）
 
-| 項目                   | 内容                                                                                                                                                                               |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 依存方向の局所検証     | `dotnet test support_tools/cs/upd_commander_checker_tests/UpdCommanderChecker.Tests.csproj -c Release --filter FullyQualifiedName~UiMustNotDependOnData`（リポジトリルートで実行） |
+| 項目                   | 内容                                                                                                                                                                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 依存方向の局所検証     | `dotnet test support_tools/cs/upd_commander_checker_tests/UpdCommanderChecker.Tests.csproj -c Release --filter FullyQualifiedName~UiMustNotDependOnData`（リポジトリルートで実行）                                                          |
 | プロジェクト全体の検証 | Pull Request または `main` への push で `CI / required` と `Checker Self Check / required` を実行する。両方の成功を完了条件とする。CIはPython・Go・C++・C#・文書整形、Self Checkは各言語のチェッカー自己検証・配布・Windows GUI確認を含む。 |
-| 文書整形確認           | `npm run format:check`（リポジトリルート）                                                                                                                                         |
-| C#整形確認             | `dotnet csharpier check support_tools/cs`（リポジトリルート）                                                                                                                      |
-| 危険操作の制限         | グローバルフックと権限設定に従い、迂回しない。秘密・個人情報をリポジトリ、ログ、外部送信へ含めない。                                                                               |
-| 重い作業               | 学習・重い推論・ベンチマークは共通キュー `E:/projects/small_projects/shared-queue` 経由とする。                                                                                    |
+| 文書整形確認           | `npm run format:check`（リポジトリルート）                                                                                                                                                                                                  |
+| C#整形確認             | `dotnet csharpier check support_tools/cs`（リポジトリルート）                                                                                                                                                                               |
+| 危険操作の制限         | グローバルフックと権限設定に従い、迂回しない。秘密・個人情報をリポジトリ、ログ、外部送信へ含めない。                                                                                                                                        |
+| 重い作業               | 学習・重い推論・ベンチマークは共通キュー `E:/projects/small_projects/shared-queue` 経由とする。                                                                                                                                             |
 
 CIに定義された各言語の依存ツールがない環境では全体検証をローカルで再現できない。成功したローカルの部分検証と、GitHub Actionsの全体検証を別々に記録する。
 
