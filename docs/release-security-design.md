@@ -105,3 +105,15 @@ GitHub ActionsからのattestationにはOIDCを使用し、必要最小限の権
 このツールは`SHA256SUMS`とディレクトリ直下のファイル集合を照合し、未記載・不足ファイルやサブディレクトリを拒否します。アーカイブ内部、Authenticode、証明書の失効、公開先の資産は検証しません。同時に書換えられない信頼済みディレクトリで実行し、その前提を `--trust-immutable-directory` で明示してください。このオプションは利用者の確認であり、ディレクトリの変更不能性を自動検証するものではありません。成功後に元のディレクトリのファイルをそのまま公開する根拠にもできません。検証から公開までのバイト列の同一性は別途保証してください。成功しても、公開ゲートの完了や配布の許可を意味しません。実際のattestationを使った検証も、公開用workflowと成果物の用意後に必要です。
 
 `.github/workflows/attestation-integration.yml` はテスト専用のダミーデータにattestationを生成します。このworkflowの識別子を公開成果物の信頼対象として使用しないでください。テスト対象をリリース資産としてアップロードしません。
+
+## 現在の公開配布先確認（2026-12-15）
+
+確認基準はGitHub既定ブランチ `main` の `03b50adc67af1621d2fc876a210df59ca186d52d` です。前回確認から時間が経過したため、対象名を限定して公開APIへ再照会しました。
+
+- [GitHub Releases](https://github.com/tomiya7688/upd-commander-base-design/releases) の公開API応答は0件、[GitHubタグ一覧](https://github.com/tomiya7688/upd-commander-base-design/tags) の公開API応答も0件でした。確認できるGitHub Release資産とタグ付き最新版はありません。
+- `pyproject.toml` に記載された正確なPython配布名 `upd-commander-checker` は、[PyPIのプロジェクトJSON API](https://pypi.org/pypi/upd-commander-checker/json) がHTTP 404を返しました。
+- 同じ候補名のNuGet検索は0件、[npmの完全一致パッケージAPI](https://registry.npmjs.org/upd-commander-checker) はHTTP 404、[Docker Hubの所有者/リポジトリ候補](https://hub.docker.com/r/tomiya7688/upd-commander-checker) はHTTP 404でした。Docker Hubの語句検索は大量の無関係な一般名を返したため、配布候補の根拠には採用していません。
+- [GitHub PagesのリポジトリURL](https://tomiya7688.github.io/upd-commander-base-design/) はHTTP 404でした。GitHub公開プロフィールAPIの `blog` 欄は空でした。
+- `main` のWorkflow一覧は `.github/workflows/attestation-integration.yml`、`checker-self-check.yml`、`ci.yml`、`csharp-responsibility-thresholds.yml` の4件で、製品を公開するリリースworkflowはありません。Attestation integrationは前述のfixture専用テストです。
+
+これらは2026-12-15時点で照会した公開URL・完全一致名の結果です。別名、別アカウント、独自ドメイン、非公開レジストリ、クラウドストレージ、第三者ミラーまでは確認していません。HTTP 404や検索0件から、他の場所にも配布物が存在しないとは結論しません。実際に取得できた公開成果物はなく、現行版の特定、SHA-256採取、署名・attestation検証はできていません。Issue #221の既存配布物調査は未完了であり、署名・真正性を検証できない成果物を新規公開しない方針を維持します。
