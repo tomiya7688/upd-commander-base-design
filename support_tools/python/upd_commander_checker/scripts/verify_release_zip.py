@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 import stat
+import struct
 import sys
 import zipfile
 import zlib
@@ -13,6 +14,58 @@ _DEVICE = re.compile(r"(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?", re.I)
 _PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._ -]*")
 MAX_BYTES = 512 * 1024 * 1024
 MAX_FILES = 10000
+_LOCAL_HEADER = struct.Struct("<4s5H3I2H")
+
+
+def verify_payload(package: zipfile.ZipFile, entry: zipfile.ZipInfo) -> None:
+    """Check local metadata and the entire compressed stream independently."""
+    # ZipFile checks local names and overlapping entry ranges when opening.
+    with package.open(entry):
+        pass
+    stream = package.fp
+    if stream is None:
+        raise ValueError("ZIP is closed")
+    stream.seek(entry.header_offset)
+    header = stream.read(_LOCAL_HEADER.size)
+    if len(header) != _LOCAL_HEADER.size:
+        raise ValueError("truncated local header")
+    signature, _, flags, method, _, _, crc, compressed, size, name_len, extra_len = (
+        _LOCAL_HEADER.unpack(header)
+    )
+    if (
+        signature != b"PK\x03\x04"
+        or flags != entry.flag_bits
+        or method != entry.compress_type
+        or crc != entry.CRC
+        or compressed != entry.compress_size
+        or size != entry.file_size
+        or extra_len
+        or flags & 8
+    ):
+        raise ValueError("unsupported or inconsistent local ZIP metadata")
+    stream.seek(name_len, 1)
+    decoder = zlib.decompressobj(-15) if method == zipfile.ZIP_DEFLATED else None
+    remaining = compressed
+    count = 0
+    checksum = 0
+    while remaining:
+        chunk = stream.read(min(1024 * 1024, remaining))
+        if not chunk:
+            raise ValueError("truncated compressed payload")
+        remaining -= len(chunk)
+        while chunk:
+            output = decoder.decompress(chunk, 1024 * 1024) if decoder else chunk
+            chunk = decoder.unconsumed_tail if decoder else b""
+            count += len(output)
+            if count > size:
+                raise ValueError("expanded payload exceeds declared size")
+            checksum = zlib.crc32(output, checksum)
+            if decoder and decoder.unused_data:
+                raise ValueError("trailing compressed payload")
+    if decoder and not decoder.eof:
+        raise ValueError("incomplete compressed payload")
+    if count != size or checksum != crc:
+        raise ValueError("payload size or CRC mismatch")
 
 
 def validate_name(name: str) -> None:
@@ -55,6 +108,10 @@ def verify(archive: Path, expected: list[str]) -> None:
                 raise ValueError(f"non-regular or encrypted entry: {name!r}")
             if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
                 raise ValueError("unsupported ZIP compression method")
+            if entry.extra or entry.flag_bits & ~0x806:
+                raise ValueError(
+                    "ZIP extra fields and data descriptors are unsupported"
+                )
             if name.casefold() in seen:
                 raise ValueError(f"duplicate archive path: {name!r}")
             seen.add(name.casefold())
@@ -65,9 +122,7 @@ def verify(archive: Path, expected: list[str]) -> None:
         if actual != set(expected):
             raise ValueError("archive inventory differs from expected files")
         for entry in entries:
-            with package.open(entry) as stream:
-                while stream.read(1024 * 1024):
-                    pass
+            verify_payload(package, entry)
 
 
 def main() -> int:

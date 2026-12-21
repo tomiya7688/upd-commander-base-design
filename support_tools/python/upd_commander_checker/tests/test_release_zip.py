@@ -1,7 +1,9 @@
 import io
 import stat
+import struct
 import unittest
 import zipfile
+import zlib
 from unittest.mock import patch
 
 from scripts import verify_release_zip as verifier
@@ -63,7 +65,7 @@ class ReleaseZipTests(unittest.TestCase):
     def test_rejects_corrupt_payload(self):
         """Read every entry so CRC failures cannot pass inventory checks."""
         data = archive_with(["a"]).getvalue().replace(b"content", b"corrupt", 1)
-        with self.assertRaises(zipfile.BadZipFile):
+        with self.assertRaises((zipfile.BadZipFile, ValueError)):
             verifier.verify(io.BytesIO(data), ["a"])
 
     def test_rejects_unsupported_compression(self):
@@ -72,6 +74,34 @@ class ReleaseZipTests(unittest.TestCase):
         entry.compress_type = zipfile.ZIP_BZIP2
         with self.assertRaisesRegex(ValueError, "compression"):
             verifier.verify(archive_with([entry]), ["a"])
+
+    def test_rejects_alternate_names_in_extra_fields(self):
+        """Reject Unicode path metadata even when the primary name matches."""
+        entry = zipfile.ZipInfo("app.exe")
+        alternate = b"\x01" + struct.pack("<I", zlib.crc32(b"app.exe")) + b"other.exe"
+        entry.extra = struct.pack("<HH", 0x7075, len(alternate)) + alternate
+        with self.assertRaises(ValueError):
+            verifier.verify(archive_with([entry]), ["app.exe"])
+
+    def test_rejects_declared_size_truncation(self):
+        """Check all decompressed bytes even when the declared CRC matches a prefix."""
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("app", b"x" * 10000)
+        raw = bytearray(data.getvalue())
+        central = raw.index(b"PK\x01\x02")
+        for crc_offset, size_offset in ((14, 22), (central + 16, central + 24)):
+            struct.pack_into("<I", raw, crc_offset, zlib.crc32(b"x"))
+            struct.pack_into("<I", raw, size_offset, 1)
+        with self.assertRaisesRegex(ValueError, "exceeds declared size"):
+            verifier.verify(io.BytesIO(raw), ["app"])
+
+    def test_accepts_deflated_payload(self):
+        """Read a deflated payload larger than the decompression chunk size."""
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("app", b"x" * (3 * 1024 * 1024))
+        verifier.verify(data, ["app"])
 
 
 if __name__ == "__main__":
