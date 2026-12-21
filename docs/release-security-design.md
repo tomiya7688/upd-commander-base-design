@@ -117,3 +117,5 @@ GitHub ActionsからのattestationにはOIDCを使用し、必要最小限の権
 - `main` のWorkflow一覧は `.github/workflows/attestation-integration.yml`、`checker-self-check.yml`、`ci.yml`、`csharp-responsibility-thresholds.yml` の4件で、製品を公開するリリースworkflowはありません。Attestation integrationは前述のfixture専用テストです。
 
 これらは2026-12-15時点で照会した公開URL・完全一致名の結果です。別名、別アカウント、独自ドメイン、非公開レジストリ、クラウドストレージ、第三者ミラーまでは確認していません。HTTP 404や検索0件から、他の場所にも配布物が存在しないとは結論しません。実際に取得できた公開成果物はなく、現行版の特定、SHA-256採取、署名・attestation検証はできていません。Issue #221の既存配布物調査は未完了であり、署名・真正性を検証できない成果物を新規公開しない方針を維持します。
+
+ZIP の内容検査は[配布 ZIP の内容確認](release-zip-verification.md)を参照してください。
