@@ -17,3 +17,10 @@ python support_tools/python/upd_commander_checker/scripts/verify_release_zip.py 
 [配布セキュリティ設計](release-security-design.md)の手順も必要です。
 検証中の ZIP と一覧を変更できない環境で実行してください。成功後の公開時には
 検証した ZIP と公開するバイト列の一致を別途確認します。
+
+## ZIP 終端と属性の追加検査
+
+検証器は ZIP64 の locator、ZIP64 を示す終端値、複数ディスク、
+中央ディレクトリの位置と件数の不一致を拒否する。DOS の
+ボリュームラベルとディレクトリ属性も通常ファイルとして受け入れない。
+この検査は署名や公開許可を確認しない。

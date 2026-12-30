@@ -15,6 +15,43 @@ _PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._ -]*")
 MAX_BYTES = 512 * 1024 * 1024
 MAX_FILES = 10000
 _LOCAL_HEADER = struct.Struct("<4s5H3I2H")
+_END_RECORD = struct.Struct("<4s4H2IH")
+
+
+def verify_end_record(package: zipfile.ZipFile) -> None:
+    """Reject ZIP64 and inconsistent or ambiguous archive endings."""
+    stream = package.fp
+    if stream is None:
+        raise ValueError("ZIP is closed")
+    stream.seek(0, 2)
+    length = stream.tell()
+    start = max(0, length - _END_RECORD.size - 65535)
+    stream.seek(start)
+    tail = stream.read()
+    offset = tail.rfind(b"PK\x05\x06")
+    if offset < 0 or offset + _END_RECORD.size > len(tail):
+        raise ValueError("missing ZIP end record")
+    _, disk, central_disk, disk_count, count, size, central, comment = (
+        _END_RECORD.unpack_from(tail, offset)
+    )
+    end = start + offset
+    if end >= 20:
+        stream.seek(end - 20)
+        if stream.read(4) == b"PK\x06\x07":
+            raise ValueError("ZIP64 is unsupported")
+    if (
+        offset + _END_RECORD.size + comment != len(tail)
+        or disk
+        or central_disk
+        or disk_count != count
+        or count != len(package.infolist())
+        or count == 0xFFFF
+        or size == 0xFFFFFFFF
+        or central == 0xFFFFFFFF
+        or central != package.start_dir
+        or central + size != end
+    ):
+        raise ValueError("inconsistent ZIP end record")
 
 
 def verify_payload(package: zipfile.ZipFile, entry: zipfile.ZipInfo) -> None:
@@ -94,6 +131,7 @@ def verify(archive: Path, expected: list[str]) -> None:
         if any("/".join(parts[:index]) in names for index in range(1, len(parts))):
             raise ValueError("file path conflicts with a directory")
     with zipfile.ZipFile(archive) as package:
+        verify_end_record(package)
         entries = package.infolist()
         if len(entries) > MAX_FILES:
             raise ValueError("too many archive entries")
@@ -104,7 +142,12 @@ def verify(archive: Path, expected: list[str]) -> None:
             name = entry.orig_filename
             validate_name(name)
             kind = stat.S_IFMT(entry.external_attr >> 16)
-            if entry.is_dir() or kind not in (0, stat.S_IFREG) or entry.flag_bits & 1:
+            if (
+                entry.is_dir()
+                or entry.external_attr & 0x18
+                or kind not in (0, stat.S_IFREG)
+                or entry.flag_bits & 1
+            ):
                 raise ValueError(f"non-regular or encrypted entry: {name!r}")
             if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
                 raise ValueError("unsupported ZIP compression method")

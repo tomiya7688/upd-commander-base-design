@@ -62,6 +62,36 @@ class ReleaseZipTests(unittest.TestCase):
         ):
             verifier.verify(archive_with(["a"]), ["a"])
 
+    def test_rejects_dos_special_attributes(self):
+        """Reject volume labels and directory attributes without a trailing slash."""
+        for attribute in (0x08, 0x10):
+            entry = zipfile.ZipInfo("a")
+            entry.create_system = 0
+            entry.external_attr = attribute
+            with self.subTest(attribute=attribute), self.assertRaises(ValueError):
+                verifier.verify(archive_with([entry]), ["a"])
+
+    def test_rejects_zip64_end_and_inconsistent_counts(self):
+        """Reject ZIP64 endings and mismatched classic entry counts."""
+        original = archive_with(["a"]).getvalue()
+        end = original.rindex(b"PK\x05\x06")
+        _, _, _, _, count, size, central, _ = struct.unpack_from(
+            "<4s4H2IH", original, end
+        )
+        zip64 = struct.pack(
+            "<4sQ2H2I4Q", b"PK\x06\x06", 44, 45, 45, 0, 0, count, count, size, central
+        )
+        locator = struct.pack("<4sIQI", b"PK\x06\x07", 0, end, 1)
+        with self.assertRaises(ValueError):
+            verifier.verify(
+                io.BytesIO(original[:end] + zip64 + locator + original[end:]), ["a"]
+            )
+        for count in (0, 2):
+            data = bytearray(original)
+            struct.pack_into("<HH", data, end + 8, count, count)
+            with self.subTest(count=count), self.assertRaises(ValueError):
+                verifier.verify(io.BytesIO(data), ["a"])
+
     def test_rejects_corrupt_payload(self):
         """Read every entry so CRC failures cannot pass inventory checks."""
         data = archive_with(["a"]).getvalue().replace(b"content", b"corrupt", 1)
