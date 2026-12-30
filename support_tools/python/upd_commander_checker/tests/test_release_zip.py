@@ -71,6 +71,33 @@ class ReleaseZipTests(unittest.TestCase):
             with self.subTest(attribute=attribute), self.assertRaises(ValueError):
                 verifier.verify(archive_with([entry]), ["a"])
 
+    def test_rejects_unregistered_local_entries(self):
+        """Reject orphan local records at every position."""
+        for hidden in range(3):
+            names = ["a", "b"]
+            names.insert(hidden, "hidden")
+            raw = archive_with(names).getvalue()
+            with zipfile.ZipFile(io.BytesIO(raw)) as package:
+                central = package.start_dir
+            end = raw.rindex(b"PK\x05\x06")
+            position = central
+            for index, name in enumerate(names):
+                name_len, extra_len, comment_len = struct.unpack_from(
+                    "<HHH", raw, position + 28
+                )
+                record_len = 46 + name_len + extra_len + comment_len
+                if index == hidden:
+                    break
+                position += record_len
+            modified = bytearray(raw[:position] + raw[position + record_len :])
+            end -= record_len
+            struct.pack_into("<HHI", modified, end + 8, 2, 2, end - central)
+            with (
+                self.subTest(hidden=hidden),
+                self.assertRaisesRegex(ValueError, "unregistered"),
+            ):
+                verifier.verify(io.BytesIO(modified), ["a", "b"])
+
     def test_rejects_zip64_end_and_inconsistent_counts(self):
         """Reject ZIP64 endings and mismatched classic entry counts."""
         original = archive_with(["a"]).getvalue()

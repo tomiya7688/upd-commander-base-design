@@ -23,4 +23,6 @@ python support_tools/python/upd_commander_checker/scripts/verify_release_zip.py 
 検証器は ZIP64 の locator、ZIP64 を示す終端値、複数ディスク、
 中央ディレクトリの位置と件数の不一致を拒否する。DOS の
 ボリュームラベルとディレクトリ属性も通常ファイルとして受け入れない。
+登録されたローカルエントリが先頭から中央ディレクトリまで連続することを確認し、
+未登録のローカルデータを拒否する。
 この検査は署名や公開許可を確認しない。

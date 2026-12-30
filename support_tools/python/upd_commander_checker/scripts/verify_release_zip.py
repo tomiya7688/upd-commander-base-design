@@ -164,8 +164,16 @@ def verify(archive: Path, expected: list[str]) -> None:
                 raise ValueError("archive exceeds uncompressed size limit")
         if actual != set(expected):
             raise ValueError("archive inventory differs from expected files")
-        for entry in entries:
+        next_offset = 0
+        for entry in sorted(entries, key=lambda item: item.header_offset):
+            if entry.header_offset != next_offset:
+                raise ValueError("unregistered or overlapping local ZIP data")
             verify_payload(package, entry)
+            if package.fp is None:
+                raise ValueError("ZIP is closed")
+            next_offset = package.fp.tell()
+        if next_offset != package.start_dir:
+            raise ValueError("unregistered local ZIP data before central directory")
 
 
 def main() -> int:
